@@ -104,6 +104,8 @@ class AioTransport(xmlrpc.Transport):
                 )
         except asyncio.CancelledError:
             raise
+        except httpx.RequestError:
+            raise
         except ProtocolError:
             raise
         except Exception as exc:
