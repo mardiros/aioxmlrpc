@@ -1,7 +1,7 @@
 import ssl
 
 import pytest
-from httpx import Request, Response
+from httpx import Request, Response, ReadTimeout
 
 from aioxmlrpc.client import Fault, MultiCall, ProtocolError, ServerProxy
 
@@ -74,7 +74,12 @@ I am really broken
 
 
 class DummyAsyncClient:
+    def __init__(self, exc=None):
+        self.exc = exc
+
     async def post(self, url, *args, **kwargs):
+        if self.exc:
+            raise self.exc
         response = RESPONSES[url]
         return Response(
             status_code=response["status"],
@@ -107,7 +112,14 @@ async def test_http_500():
 
 
 async def test_network_error():
-    client = ServerProxy("http://nonexistent/nonexistent")
+    client = ServerProxy("http://localhost/test_http_timeout", session=DummyAsyncClient(exc=ReadTimeout('timeout')))
+
+    with pytest.raises(ReadTimeout):
+        await client.name.space.proxfyiedcall()
+
+
+async def test_unexpected_error():
+    client = ServerProxy("http://nonexistent/nonexistent", session=DummyAsyncClient(exc=OSError()))
 
     with pytest.raises(ProtocolError):
         await client.name.space.proxfyiedcall()
